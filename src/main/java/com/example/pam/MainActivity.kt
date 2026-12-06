@@ -108,7 +108,7 @@ fun PamApp(storage: StorageManager) {
                                 }
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Text(
-                                    text = "p.a.m • Pro Amore Meo v1.0",
+                                    text = "p.a.m • Pro Amore Meo v1.1",
                                     fontSize = 12.sp,
                                     color = Color.Gray,
                                     textAlign = TextAlign.Center,
@@ -132,13 +132,22 @@ fun PamApp(storage: StorageManager) {
                     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         when (currentScreen) {
                             Screen.CALENDAR -> CalendarScreen(currentMonth, { currentMonth = it }, dbState.records, headerColor, isDark, { scope.launch { drawerState.open() } }, { selectedDate = it; currentScreen = Screen.DAY_DETAILS })
-                            Screen.DAY_DETAILS -> DayDetailsScreen(selectedDate, dbState.records.filter { it.date == selectedDate.toString() }.sortedBy { it.time }, headerColor, { currentScreen = Screen.CALENDAR }, { editingRecord = null; currentScreen = Screen.RECORD_FORM }, { editingRecord = it; currentScreen = Screen.RECORD_FORM }, { rec, d, t -> updateDb(dbState.copy(records = dbState.records.map { if (it.id == rec.id) it.copy(date = d, time = t) else it })); Toast.makeText(context, "Перенесено", Toast.LENGTH_SHORT).show() }, { rec -> updateDb(dbState.copy(records = dbState.records.filter { it.id != rec.id })) })
-                            Screen.RECORD_FORM -> RecordFormScreen(selectedDate.toString(), editingRecord, dbState.clients.filter { !it.isDeleted }.sortedBy { it.name }, dbState.services.filter { !it.isDeleted }, headerColor, { n, p -> val c = Client(name = n, phone = p); updateDb(dbState.copy(clients = dbState.clients + c)); c }, { saved -> val list = if (editingRecord == null) dbState.records + saved else dbState.records.map { if (it.id == saved.id) saved else it }; updateDb(dbState.copy(records = list)); selectedDate = LocalDate.parse(saved.date); currentScreen = Screen.DAY_DETAILS }, { currentScreen = Screen.DAY_DETAILS })
+                            Screen.DAY_DETAILS -> DayDetailsScreen(selectedDate, dbState.records.filter { it.date == selectedDate.toString() }.sortedBy { it.time }, headerColor, { currentScreen = Screen.CALENDAR }, { editingRecord = null; currentScreen = Screen.RECORD_FORM }, { editingRecord = it; currentScreen = Screen.RECORD_FORM }, { rec, d, t ->
+                                val conflict = dbState.records.find { it.date == d && it.time == t && it.id != rec.id }
+                                if (conflict != null) {
+                                    Toast.makeText(context, "Время $t уже занято (${conflict.clientNameSnapshot})!", Toast.LENGTH_LONG).show()
+                                } else {
+                                    updateDb(dbState.copy(records = dbState.records.map { if (it.id == rec.id) it.copy(date = d, time = t) else it }))
+                                    Toast.makeText(context, "Перенесено", Toast.LENGTH_SHORT).show()
+                                }
+                            }, { rec -> updateDb(dbState.copy(records = dbState.records.filter { it.id != rec.id })) })
+                            Screen.RECORD_FORM -> RecordFormScreen(selectedDate.toString(), editingRecord, dbState.records, dbState.clients.filter { !it.isDeleted }.sortedBy { it.name }, dbState.services.filter { !it.isDeleted }, headerColor, { n, p -> val c = Client(name = n, phone = p); updateDb(dbState.copy(clients = dbState.clients + c)); c }, { saved -> val list = if (editingRecord == null) dbState.records + saved else dbState.records.map { if (it.id == saved.id) saved else it }; updateDb(dbState.copy(records = list)); selectedDate = LocalDate.parse(saved.date); currentScreen = Screen.DAY_DETAILS }, { currentScreen = Screen.DAY_DETAILS })
                             Screen.CLIENTS -> ClientsScreen(dbState.clients.filter { !it.isDeleted }.sortedBy { it.name }, headerColor, { currentScreen = Screen.CALENDAR }, { n, p -> updateDb(dbState.copy(clients = dbState.clients + Client(name = n, phone = p))) }, { id, n, p -> updateDb(dbState.copy(clients = dbState.clients.map { if (it.id == id) it.copy(name = n, phone = p) else it })) }, { id -> updateDb(dbState.copy(clients = dbState.clients.map { if (it.id == id) it.copy(isDeleted = true) else it })) })
                             Screen.SERVICES -> ServicesScreen(dbState.services.filter { !it.isDeleted }, headerColor, { currentScreen = Screen.CALENDAR }, { n, p -> updateDb(dbState.copy(services = dbState.services + ServiceItem(name = n, price = p))) }, { id, n, p -> updateDb(dbState.copy(services = dbState.services.map { if (it.id == id) it.copy(name = n, price = p) else it })) }, { id -> updateDb(dbState.copy(services = dbState.services.map { if (it.id == id) it.copy(isDeleted = true) else it })) })
                             Screen.STATS -> StatsScreen(dbState.records, headerColor) { currentScreen = Screen.CALENDAR }
                             Screen.BACKUP -> BackupScreen(lastBackupText, headerColor, { currentScreen = Screen.CALENDAR }, { storage.exportBackupJson(dbState) }, { storage.updateLastBackupDate(); lastBackupText = storage.getLastBackupDate() }, { updateDb(storage.parseBackupJson(it)) })
                         }
+
                     }
                 }
             }

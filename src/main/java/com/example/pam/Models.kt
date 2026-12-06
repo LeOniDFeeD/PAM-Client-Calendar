@@ -94,7 +94,7 @@ class StorageManager(context: Context) {
 
     fun updateLastBackupDate() {
         val now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy в HH:mm"))
-        prefs.edit().putString("last_backup", now).apply()
+        prefs.edit().putString("last_backup", now).commit()
     }
 
     fun parseBackupJson(rawJson: String): AppDatabaseState {

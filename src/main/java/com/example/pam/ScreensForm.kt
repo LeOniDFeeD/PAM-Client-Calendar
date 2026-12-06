@@ -32,6 +32,7 @@ import java.util.UUID
 fun RecordFormScreen(
     initialDate: String,
     existingRecord: AppointmentRecord?,
+    allRecords: List<AppointmentRecord>,
     clients: List<Client>,
     services: List<ServiceItem>,
     headerColor: Color,
@@ -110,8 +111,14 @@ fun RecordFormScreen(
                 onClick = {
                     val client = selectedClient ?: return@Button Toast.makeText(context, "Выберите клиента!", Toast.LENGTH_SHORT).show()
                     if (selectedServices.isEmpty()) return@Button Toast.makeText(context, "Добавьте услугу!", Toast.LENGTH_SHORT).show()
+                    val dateStr = selectedDate.toString()
+                    val timeStr = selectedTime.format(DateTimeFormatter.ofPattern("HH:mm"))
+                    val conflict = allRecords.find { it.date == dateStr && it.time == timeStr && it.id != existingRecord?.id }
+                    if (conflict != null) {
+                        return@Button Toast.makeText(context, "Время $timeStr уже занято (${conflict.clientNameSnapshot})!", Toast.LENGTH_LONG).show()
+                    }
                     val snapshots = selectedServices.map { ServiceSnapshot(it.id, it.name, it.price) }
-                    onSave(AppointmentRecord(existingRecord?.id ?: UUID.randomUUID().toString(), selectedDate.toString(), selectedTime.format(DateTimeFormatter.ofPattern("HH:mm")), client.id, client.name, client.phone, snapshots, snapshots.sumOf { it.price }, comment))
+                    onSave(AppointmentRecord(existingRecord?.id ?: UUID.randomUUID().toString(), dateStr, timeStr, client.id, client.name, client.phone, snapshots, snapshots.sumOf { it.price }, comment))
                 },
                 modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = headerColor)
             ) { Text("Сохранить запись", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold) }

@@ -2,11 +2,15 @@ package com.example.pam
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,6 +24,8 @@ import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+
+val SmsGreen = Color(0xFF43A047)
 
 @Composable
 fun DayDetailsScreen(
@@ -36,6 +42,26 @@ fun DayDetailsScreen(
     val dayTotal = records.sumOf { it.totalPrice }
     val formattedDate = date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
     var movingRecord by remember { mutableStateOf<AppointmentRecord?>(null) }
+
+    fun sendSmsReminder(rec: AppointmentRecord) {
+        if (rec.clientPhoneSnapshot.isBlank()) {
+            Toast.makeText(context, "У клиента не указан номер телефона!", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val recDateFormatted = try { LocalDate.parse(rec.date).format(DateTimeFormatter.ofPattern("dd.MM.yyyy")) } catch (_: Exception) { rec.date }
+        val servicesList = rec.services.joinToString(", ") { it.name }
+        val messageText = "Здравствуйте! Напоминаю о вашей записи $recDateFormatted в ${rec.time} ($servicesList, сумма: ${rec.totalPrice} ₽). Жду вас!"
+
+        try {
+            val intent = Intent(Intent.ACTION_SENDTO).apply {
+                data = Uri.parse("smsto:${rec.clientPhoneSnapshot}")
+                putExtra("sms_body", messageText)
+            }
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            Toast.makeText(context, "Не найдено приложение для отправки SMS", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopScreenBar(title = formattedDate, headerColor = headerColor, onBack = onBack, onAdd = onAddRecord)
@@ -76,6 +102,12 @@ fun DayDetailsScreen(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Перенести", color = Color.White, fontWeight = FontWeight.Bold)
                         }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Button(onClick = { sendSmsReminder(rec) }, modifier = Modifier.fillMaxWidth().height(40.dp), shape = RoundedCornerShape(20.dp), colors = ButtonDefaults.buttonColors(containerColor = SmsGreen)) {
+                            Icon(Icons.AutoMirrored.Filled.Send, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Напомнить (SMS)", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
@@ -92,32 +124,15 @@ fun DayDetailsScreen(
             title = { Text("Перенести запись") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(
-                        onClick = { DatePickerDialog(context, { _, y, m, d -> selectedDate = LocalDate.of(y, m + 1, d) }, selectedDate.year, selectedDate.monthValue - 1, selectedDate.dayOfMonth).show() },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(Icons.Default.CalendarToday, null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Дата: ${selectedDate.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}")
+                    OutlinedButton(onClick = { DatePickerDialog(context, { _, y, m, d -> selectedDate = LocalDate.of(y, m + 1, d) }, selectedDate.year, selectedDate.monthValue - 1, selectedDate.dayOfMonth).show() }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp)) {
+                        Icon(Icons.Default.CalendarToday, null); Spacer(modifier = Modifier.width(8.dp)); Text("Дата: ${selectedDate.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}")
                     }
-                    OutlinedButton(
-                        onClick = { TimePickerDialog(context, { _, h, min -> selectedTime = LocalTime.of(h, min) }, selectedTime.hour, selectedTime.minute, true).show() },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(Icons.Default.AccessTime, null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Время: ${selectedTime.format(DateTimeFormatter.ofPattern("HH:mm"))}")
+                    OutlinedButton(onClick = { TimePickerDialog(context, { _, h, min -> selectedTime = LocalTime.of(h, min) }, selectedTime.hour, selectedTime.minute, true).show() }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp)) {
+                        Icon(Icons.Default.AccessTime, null); Spacer(modifier = Modifier.width(8.dp)); Text("Время: ${selectedTime.format(DateTimeFormatter.ofPattern("HH:mm"))}")
                     }
                 }
             },
-            confirmButton = {
-                Button(onClick = {
-                    onMoveRecord(rec, selectedDate.toString(), selectedTime.format(DateTimeFormatter.ofPattern("HH:mm")))
-                    movingRecord = null
-                }) { Text("Сохранить") }
-            },
+            confirmButton = { Button(onClick = { onMoveRecord(rec, selectedDate.toString(), selectedTime.format(DateTimeFormatter.ofPattern("HH:mm"))); movingRecord = null }) { Text("Сохранить") } },
             dismissButton = { TextButton(onClick = { movingRecord = null }) { Text("Отмена") } }
         )
     }

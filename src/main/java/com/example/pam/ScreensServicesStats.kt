@@ -84,27 +84,28 @@ fun StatsScreen(records: List<AppointmentRecord>, headerColor: Color, onBack: ()
     val top5Services = srvCounts.entries.sortedByDescending { it.value }.take(5)
     val clCounts = mutableMapOf<String, Int>().apply { records.forEach { r -> put(r.clientNameSnapshot, (get(r.clientNameSnapshot) ?: 0) + 1) } }
     val top5Clients = clCounts.entries.sortedByDescending { it.value }.take(5)
+    val cardTitleColor = MaterialTheme.colorScheme.primary
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopScreenBar("Статистика", headerColor, onBack)
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            StatsCard("Финансы (за всё время)", headerColor) {
+            StatsCard("Финансы (за всё время)", cardTitleColor) {
                 StatRow("Заработано (факт):", "${past.sumOf { it.totalPrice }} ₽")
                 StatRow("Планируется (будущие):", "${future.sumOf { it.totalPrice }} ₽")
             }
-            StatsCard("За $year год", headerColor) {
+            StatsCard("За $year год", cardTitleColor) {
                 StatRow("Заработано в $year:", "${past.filter { it.date.startsWith("$year-") }.sumOf { it.totalPrice }} ₽")
                 StatRow("Планируется в $year:", "${future.filter { it.date.startsWith("$year-") }.sumOf { it.totalPrice }} ₽")
             }
-            StatsCard("Записи", headerColor) {
+            StatsCard("Записи", cardTitleColor) {
                 StatRow("Всего записей:", "${records.size}")
                 StatRow("Активных (предстоящих):", "${future.size}")
             }
-            StatsCard("🔥 Топ-5 популярных услуг", headerColor) {
+            StatsCard("🔥 Топ-5 популярных услуг", cardTitleColor) {
                 if (top5Services.isEmpty()) Text("Пока нет данных", color = Color.Gray)
                 else top5Services.forEachIndexed { i, e -> StatRow("${i + 1}. ${e.key}", "${e.value} раз") }
             }
-            StatsCard("🏆 Топ-5 частых клиентов", headerColor) {
+            StatsCard("🏆 Топ-5 частых клиентов", cardTitleColor) {
                 if (top5Clients.isEmpty()) Text("Пока нет записей", color = Color.Gray)
                 else top5Clients.forEachIndexed { i, e -> StatRow("${i + 1}. ${e.key}", "${e.value} визитов") }
             }

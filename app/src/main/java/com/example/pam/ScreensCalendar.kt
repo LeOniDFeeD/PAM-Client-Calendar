@@ -90,6 +90,7 @@ fun CalendarScreen(
     val cellShape = remember { RoundedCornerShape(10.dp) }
     val hasWallpaper = MaterialTheme.colorScheme.background == Color.Transparent
     val mainTextColor = if (isDark) Color.White else Color(0xFF1C1B1F)
+    val subTextColor = if (isDark || hasWallpaper) Color(0xFFD0D0D0) else Color(0xFF616161)
     val activeCellBg = (if (isDark) DarkCardGray else Color(0xFFECEFF1)).copy(alpha = if (hasWallpaper) 0.85f else 1f)
     val emptyCellBg = (if (isDark) Color(0xFF181818) else Color(0xFFF4F6F8)).copy(alpha = if (hasWallpaper) 0.45f else 1f)
     val dotColor = if (isDark) Color(0xFF64B5F6) else LightHeaderBlue
@@ -124,7 +125,7 @@ fun CalendarScreen(
         Text(
             text = "${currentMonth.year} год",
             fontSize = 13.sp,
-            color = Color.Gray,
+            color = subTextColor,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
         )
@@ -164,9 +165,10 @@ fun CalendarScreen(
         val weekDays = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
             weekDays.forEach { day ->
-                Text(day, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Gray, fontSize = 13.sp)
+                Text(day, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = subTextColor, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
+
         Spacer(modifier = Modifier.height(8.dp))
         val firstDayOfMonth = currentMonth.atDay(1)
         val startOffset = firstDayOfMonth.dayOfWeek.value - 1

@@ -125,6 +125,7 @@ fun PamApp(storage: StorageManager) {
     var showThemeDialog by remember { mutableStateOf(false) }
     var secretClicks by remember { mutableIntStateOf(0) }
     var showEasterEgg by remember { mutableStateOf(false) }
+    var boxSize by remember { mutableStateOf(IntSize.Zero) }
 
     MaterialTheme(colorScheme = colorScheme) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -139,15 +140,7 @@ fun PamApp(storage: StorageManager) {
                                     fontSize = 22.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isDark) Color.White else LightHeaderBlue,
-                                    modifier = Modifier
-                                        .clickable {
-                                            secretClicks++
-                                            if (secretClicks >= 5) {
-                                                secretClicks = 0
-                                                showEasterEgg = true
-                                            }
-                                        }
-                                        .padding(vertical = 12.dp, horizontal = 8.dp)
+                                    modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp)
                                 )
                                 HorizontalDivider()
                                 Spacer(modifier = Modifier.height(12.dp))
@@ -188,8 +181,8 @@ fun PamApp(storage: StorageManager) {
                     }
                 }
             ) {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    var boxSize by remember { mutableStateOf(IntSize.Zero) }
+
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -342,6 +335,7 @@ fun PamApp(storage: StorageManager) {
             FullScreenWallpaperEditor(
                 bitmap = editingWallpaperBitmap!!,
                 initialSettings = draftSettings,
+                screenSize = boxSize,
                 isDark = isDark,
                 headerColor = headerColor,
                 storage = storage,
@@ -355,6 +349,7 @@ fun PamApp(storage: StorageManager) {
                 }
             )
         }
+
         if (showEasterEgg) {
             AlertDialog(
                 onDismissRequest = { showEasterEgg = false },

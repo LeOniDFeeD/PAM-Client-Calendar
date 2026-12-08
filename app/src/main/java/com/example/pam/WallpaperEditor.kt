@@ -28,6 +28,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +46,7 @@ import kotlin.math.roundToInt
 fun FullScreenWallpaperEditor(
     bitmap: Bitmap,
     initialSettings: WallpaperSettings,
+    screenSize: IntSize,
     isDark: Boolean,
     headerColor: Color,
     storage: StorageManager,
@@ -73,7 +75,6 @@ fun FullScreenWallpaperEditor(
         settings = settings.copy(dim = clamped)
         dimText = newPct.toString()
     }
-
     fun updateBlur(newVal: Float, useMagnet: Boolean) {
         var clamped = newVal.coerceIn(0f, 1f)
         if (useMagnet && clamped <= blurMagnet) clamped = 0f
@@ -83,6 +84,7 @@ fun FullScreenWallpaperEditor(
         settings = settings.copy(blur = clamped)
         blurText = newPct.toString()
     }
+
     fun snapAngleToAxis(rawAngle: Float): Float {
         var norm = rawAngle % 360f
         if (norm < 0f) norm += 360f
@@ -98,8 +100,19 @@ fun FullScreenWallpaperEditor(
     val previewBmp = remember(bitmap, settings.blur) { storage.applyBlur(bitmap, settings.blur) }
     val backdropBmp = remember(bitmap) { storage.applyBlur(bitmap, 0.9f) }
     val config = LocalConfiguration.current
-    val screenRatio = (config.screenWidthDp.toFloat() / config.screenHeightDp.toFloat()).coerceIn(0.4f, 0.7f)
+    val density = LocalDensity.current
+    val fallbackRatio = config.screenWidthDp.toFloat() / config.screenHeightDp.toFloat()
+    val screenRatio = if (screenSize.width > 0 && screenSize.height > 0) {
+        screenSize.width.toFloat() / screenSize.height.toFloat()
+    } else {
+        fallbackRatio
+    }
+    val realWidthDp = if (screenSize.width > 0) with(density) { screenSize.width.toDp().value } else config.screenWidthDp.toFloat()
+    val statusBarHeightDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding().value
     var frameSize by remember { mutableStateOf(IntSize.Zero) }
+    val frameWidthDp = with(density) { frameSize.width.toDp().value }
+    val uiScale = if (realWidthDp > 0f && frameWidthDp > 0f) frameWidthDp / realWidthDp else 0.45f
+
     val dimPct = (settings.dim * 100).roundToInt()
     val toneTitle = when {
         dimPct < 0 -> "Затемнение"
@@ -147,7 +160,6 @@ fun FullScreenWallpaperEditor(
                     }
                 }
             }
-
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -194,12 +206,7 @@ fun FullScreenWallpaperEditor(
                         .clipToBounds()
                         .border(1.5.dp, Color.White.copy(alpha = 0.85f))
                 ) {
-                    Image(
-                        bitmap = backdropBmp.asImageBitmap(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    Image(bitmap = backdropBmp.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     Image(
                         bitmap = previewBmp.asImageBitmap(),
                         contentDescription = null,
@@ -222,37 +229,7 @@ fun FullScreenWallpaperEditor(
                     }
                     val previewOverlay = if (settings.dim < 0f) Color.Black.copy(alpha = abs(settings.dim)) else Color.White.copy(alpha = settings.dim)
                     Box(modifier = Modifier.fillMaxSize().background(previewOverlay))
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        Box(modifier = Modifier.fillMaxWidth().height(22.dp).background(headerColor).padding(horizontal = 6.dp), contentAlignment = Alignment.CenterStart) {
-                            Text("p.a.m", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text("Декабрь: 12500 ₽", color = if (isDark) Color.White else Color(0xFF1C1B1F), fontSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            repeat(3) { Box(modifier = Modifier.weight(1f).height(16.dp).clip(RoundedCornerShape(4.dp)).background(headerColor)) }
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            repeat(5) { r ->
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    repeat(7) { c ->
-                                        val num = r * 7 + c + 1
-                                        if (num <= 31) {
-                                            Column(
-                                                modifier = Modifier.weight(1f).aspectRatio(0.95f).clip(RoundedCornerShape(4.dp)).background((if (isDark) DarkCardGray else Color(0xFFECEFF1)).copy(alpha = 0.85f)),
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.Center
-                                            ) {
-                                                Text("$num", color = if (isDark) Color.White else Color(0xFF1C1B1F), fontSize = 6.sp, fontWeight = FontWeight.Bold)
-                                                if (num % 3 == 0) Box(modifier = Modifier.size(2.5.dp).clip(CircleShape).background(if (isDark) Color(0xFF64B5F6) else LightHeaderBlue))
-                                            }
-                                        } else Spacer(modifier = Modifier.weight(1f).aspectRatio(0.95f))
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    CalendarPreviewOverlay(uiScale = uiScale, statusBarHeightDp = statusBarHeightDp, isDark = isDark, headerColor = headerColor)
                 }
             }
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -330,6 +307,93 @@ fun FullScreenWallpaperEditor(
                     colors = ButtonDefaults.buttonColors(containerColor = headerColor)
                 ) {
                     Text("Применить", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+@Composable
+private fun CalendarPreviewOverlay(
+    uiScale: Float,
+    statusBarHeightDp: Float,
+    isDark: Boolean,
+    headerColor: Color
+) {
+    val mainTextColor = if (isDark) Color.White else Color(0xFF1C1B1F)
+    val subTextColor = Color(0xFFD0D0D0)
+    val cellBg = (if (isDark) DarkCardGray else Color(0xFFECEFF1)).copy(alpha = 0.85f)
+    val emptyCellBg = (if (isDark) Color(0xFF181818) else Color(0xFFF4F6F8)).copy(alpha = 0.45f)
+    val dotColor = if (isDark) Color(0xFF64B5F6) else LightHeaderBlue
+    val cellShape = RoundedCornerShape((10f * uiScale).dp)
+    val weekDays = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(headerColor)
+                .padding(top = (statusBarHeightDp * uiScale).dp)
+                .padding(horizontal = (16f * uiScale).dp, vertical = (12f * uiScale).dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("p.a.m", color = Color.White, fontSize = (22f * uiScale).sp, fontWeight = FontWeight.Bold)
+            Box(modifier = Modifier.size((36f * uiScale).dp).clip(cellShape).background(Color.White))
+        }
+        Text(
+            text = "Декабрь: 93000 ₽",
+            color = mainTextColor,
+            fontSize = (22f * uiScale).sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = (16f * uiScale).dp, bottom = (4f * uiScale).dp)
+        )
+        Text(
+            text = "2026 год",
+            color = subTextColor,
+            fontSize = (13f * uiScale).sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(bottom = (12f * uiScale).dp)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = (16f * uiScale).dp),
+            horizontalArrangement = Arrangement.spacedBy((8f * uiScale).dp)
+        ) {
+            Box(modifier = Modifier.weight(1f).height((44f * uiScale).dp).clip(cellShape).background(headerColor))
+            Box(modifier = Modifier.width((52f * uiScale).dp).height((44f * uiScale).dp).clip(cellShape).background(headerColor))
+            Box(modifier = Modifier.weight(1f).height((44f * uiScale).dp).clip(cellShape).background(headerColor))
+        }
+        Spacer(modifier = Modifier.height((16f * uiScale).dp))
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = (12f * uiScale).dp)) {
+            weekDays.forEach { d ->
+                Text(d, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = subTextColor, fontSize = (13f * uiScale).sp)
+            }
+        }
+        Spacer(modifier = Modifier.height((8f * uiScale).dp))
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = (12f * uiScale).dp),
+            verticalArrangement = Arrangement.spacedBy((6f * uiScale).dp)
+        ) {
+            repeat(5) { r ->
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((6f * uiScale).dp)) {
+                    repeat(7) { c ->
+                        val num = r * 7 + c
+                        if (num in 1..31) {
+                            Column(
+                                modifier = Modifier.weight(1f).aspectRatio(0.95f).clip(cellShape).background(cellBg),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text("$num", color = mainTextColor, fontSize = (16f * uiScale).sp, fontWeight = FontWeight.Medium)
+                                if (num % 3 == 0) {
+                                    Spacer(modifier = Modifier.height((4f * uiScale).dp))
+                                    Box(modifier = Modifier.size((5f * uiScale).dp).clip(CircleShape).background(dotColor))
+                                }
+                            }
+                        } else {
+                            Box(modifier = Modifier.weight(1f).aspectRatio(0.95f).clip(cellShape).background(emptyCellBg))
+                        }
+                    }
                 }
             }
         }

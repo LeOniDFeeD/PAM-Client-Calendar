@@ -160,7 +160,9 @@ fun BackupScreen(lastBackupText: String, headerColor: Color, onBack: () -> Unit,
     Column(modifier = Modifier.fillMaxSize()) {
         TopScreenBar("Резервная копия", headerColor, onBack)
         Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            StatsCard("Последний бэкап", headerColor) { Text(lastBackupText, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+            StatsCard("Последний бэкап", MaterialTheme.colorScheme.primary) {
+                Text(lastBackupText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
             Card(onClick = { saveLauncher.launch("pam_backup_${LocalDate.now()}.json") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = headerColor)) {
                 Row(modifier = Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(shape = CircleShape, color = Color.White.copy(0.2f), modifier = Modifier.size(50.dp)) { Icon(Icons.Default.CloudDownload, null, tint = Color.White, modifier = Modifier.padding(12.dp)) }
